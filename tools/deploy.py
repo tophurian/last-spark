@@ -32,6 +32,8 @@ def main():
         print('Nothing changed since the last stamp; version.json left alone.')
         return
     v = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d-%H%M%S')
+    # content hash in the name so two stamps in the same second still differ
+    v += '-' + hashlib.sha1((game + json.dumps(assets, sort_keys=True)).encode()).hexdigest()[:6]
     out = {'v': v, 'note': note, 'game': game, 'assets': assets}
     with open(vpath, 'w') as f:
         json.dump(out, f, indent=1)

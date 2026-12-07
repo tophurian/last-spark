@@ -1,7 +1,7 @@
 {
- "v": "20261207-060944",
- "note": "Build tag in the corner",
- "game": "4abf971059",
+ "v": "20261207-061354-cabe2f",
+ "note": "New enemies can appear from the next room",
+ "game": "3d09b73c01",
  "assets": {
   "sprites/adventurer.png": "58851683cd",
   "sprites/boss.png": "d516a54c03",

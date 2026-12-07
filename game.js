@@ -186,7 +186,8 @@ function genRoom(rng,type,d,i){
       else{const r=rng()*ROWS|0,dir=rng()<.5?1:-1,c0=4+(rng()*6|0),len=6+(rng()*6|0);
         for(let c=c0;c<Math.min(COLS-4,c0+len);c++)if(!reserved(c,r)){h[idx(c,r)]=0;hz[idx(c,r)]={t:'stream',dx:dir,dy:0}}}
     }
-    R.enc=genEncounter(rng,d,i,type);
+    // enemies are rolled when the room is entered, so newly added enemy types show up from the next room
+    R.encSeed=rng()*1e9|0;R.encD=d;R.encI=i;
   }
   // guarantee a safe, jumpable route from door to door and to every reward spot
   const reach=()=>{const seen=new Uint8Array(COLS*ROWS),q=[idx(1,5)];seen[q[0]]=1;
@@ -282,7 +283,7 @@ function enterRoom(i,cleared,pend,wp){
   const R=G.room=G.rooms[i];G.roomIdx=i;G.enemies=[];G.shots=[];G.swings=[];G.fx=[];G.beams=[];G.pickups=[];G.gather=0;R.temps=[];
   G.players.forEach((p,k)=>{p.x=1.4*T+(k>1?T*.9:0);p.y=(4.9+(k%2)*1.2)*T+T/2;p.gh=0;p.air=0;p.kx=p.ky=0;p.dash=0});
   if(cleared){R.cleared=true;R.wgiven=true;if(pend)spawnRewards();for(const k of wp||[])if(k.owner<G.players.length)G.pickups.push({kind:'wpn',wp:makeWeapon(k.type,k.mod,k.tier),owner:k.owner,x:(9+k.owner*2)*T+T/2,y:8*T+T/2})}
-  else if(!R.cleared)spawnEnemies(R);
+  else if(!R.cleared){if(R.encSeed!=null&&!R.enc.length)R.enc=genEncounter(mulberry(R.encSeed),R.encD,R.encI,R.type);spawnEnemies(R)}
   G.banner={t:2.6,txt:R.name,sub:`Dungeon ${G.dungeon}  ·  Room ${i+1} of ${G.rooms.length}`};
 }
 function addPlayer(dev,role){
@@ -439,7 +440,7 @@ function mkEnemy(s,x,y){
   const rng=mulberry(s.seed||1),dmgB=G.dungeon>=3?1+((G.dungeon-3)>>1):0;
   let e;
   if(s.kind==='boss'){
-    e={kind:'boss',boss:true,float:true,name:s.name,hp:16+G.dungeon*5+G.bonus*2+(G.players.length-1)*8,spd:s.kiln?70:40,r:30,contact:1,atk:['mortar'].concat(s.extra?[s.extra]:[]),light:s.kiln?'#ff7a1a':'#ff2d55',pattern:s.pattern,trail:s.kiln,kiln:s.kiln};
+    s.pattern=s.pattern||'plus';e={kind:'boss',boss:true,float:true,name:s.name||((s.kiln?'Kiln':PATNAME[s.pattern]||'Siege')+' Guardian'),hp:16+G.dungeon*5+G.bonus*2+(G.players.length-1)*8,spd:s.kiln?70:40,r:30,contact:1,atk:['mortar'].concat(s.extra?[s.extra]:[]),light:s.kiln?'#ff7a1a':'#ff2d55',pattern:s.pattern,trail:s.kiln,kiln:s.kiln};
   }else if(s.kind==='hybrid'){
     e={kind:'hybrid',name:s.name,hp:s.hp+G.bonus,spd:s.spd,r:16,contact:s.contact,atk:s.atk.slice(),light:s.light,trail:s.trail};
   }else{const k=KINDS[s.kind];e={kind:s.kind,name:k.n,hp:k.hp+G.bonus,spd:k.spd,r:k.r,contact:k.contact,atk:k.atk.slice(),light:k.light}}
@@ -889,7 +890,7 @@ function drawMap(){
       ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px+s,py+s*.5);ctx.lineTo(px,py+s);ctx.lineTo(px-s,py+s*.5);ctx.closePath();ctx.fill();
     }
     const cur=k===G.roomIdx;text(R.name,x0+rw/2,y0+140,14,cur?'#ffd666':'#c8cfdb','center','800');
-    text(R.type==='boss'?'BOSS':R.type==='entry'?'start':k<G.roomIdx||R.cleared?'cleared':R.enc.length+' guardians',x0+rw/2,y0+158,12,R.type==='boss'?'#ff6b81':'#8f9bb0','center','700');
+    text(R.type==='boss'?'BOSS':R.type==='entry'?'start':k<G.roomIdx||R.cleared?'cleared':R.enc.length?R.enc.length+' guardians':'unexplored',x0+rw/2,y0+158,12,R.type==='boss'?'#ff6b81':'#8f9bb0','center','700');
     if(cur){ctx.strokeStyle='#ffd666';ctx.lineWidth=2;rr(x0-10,y0-34,rw+20,200,10);ctx.stroke();text('YOU ARE HERE',x0+rw/2,y0-42,11,'#ffd666','center','800')}
   });
   text(`Enemies get +${G.bonus} HP from rooms cleared so far`+(G.dungeon>=3?`, and hit ${1+((G.dungeon-3)>>1)} harder`:''),W/2,580,14,'#aeb8c8','center');
@@ -959,5 +960,12 @@ function migrate(why){
   push();
 }
 function tick(dt){pull();update(dt);draw();push()}
-window.__t={get G(){return G},get mode(){return mode},lobby,step(n,dt=1/60){pull();for(let i=0;i<n;i++)update(dt);draw();push()},devs};
+// Test and demo hooks (browser console or playtest scripts):
+//   __t.spawn({kind:'ram'})  __t.spawn({kind:'boss',pattern:'ring',seed:1})  __t.give(0,'whip','Frost',2)  __t.power('boots',1)
+window.__t={get G(){return G},get mode(){return mode},lobby,devs,
+  step(n,dt=1/60){pull();for(let i=0;i<n;i++)update(dt);draw();push()},
+  spawn(spec,x,y){pull();if(!G)return null;const e=mkEnemy(Object.assign({seed:Math.random()*1e6|0},spec),x||17*T,y||6*T);G.enemies.push(e);G.room.cleared=false;push();return e.name},
+  give(i,type,mod,tier){pull();const p=G&&G.players[i];if(!p||!WPN[type])return null;const w=makeWeapon(type,mod||null,tier|0);p.weapons.push(w);push();return w.name},
+  power(key,tier){pull();if(!G||!POW[key])return null;applyPower(key,tier|0);push();return POW[key].n},
+  defs:{get KINDS(){return KINDS},get ATK(){return ATK},get WPN(){return WPN},get POW(){return POW}}};
 return {tick,migrate};

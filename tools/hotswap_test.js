@@ -80,7 +80,7 @@ let fails = 0; const check = (ok, what) => { console.log((ok ? 'PASS ' : 'FAIL '
   console.log(stamp('New ram art'));
   await sleep(3000);
   const h1 = await page.evaluate(() => LS.spr.sheet_enemy_ram && LS.spr.sheet_enemy_ram.h);
-  check(h0 && h1 && h0 !== h1, 'changed sprite reloaded without a page reload');
+  check(h0 && h1 && h0 !== h1, 'changed sprite reloaded without a page reload (' + h0 + ' -> ' + h1 + ')');
 
   const unexpected = errors.filter(e => !/test crash|oops|Unexpected token|Unexpected identifier/.test(e));
   check(unexpected.length === 0, 'no unexpected page errors' + (unexpected.length ? ': ' + unexpected.join(' | ') : ''));
