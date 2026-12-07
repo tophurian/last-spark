@@ -918,6 +918,7 @@ function drawLobby(){
   text('✕ / A also attacks the way you face     L1 / LB: 3D map     L2 / LT: save     Options / Menu: pause',130,638,15,'#d5dbe6');
   text('Keyboard: WASD move, arrow keys aim and attack, K jump, L ability, U take, J / H pick hero, M map, O save, Enter start/pause.  F or click: full screen',130,660,12,'#8f9bb0');
   const lg=legacy();text(`Deepest dungeon: ${meta.best||'-'}     Dungeons cleared ever: ${meta.cleared}     Legacy sparks: ${lg}/5`+(lg?` (start each run with ${lg} free power-up${lg>1?'s':''})`:' (clear 2 dungeons to earn one)'),W/2,700,13,'#ffd666','center','600');
+  text('build '+(LS.version||'dev'),W-12,H-8,10,'#3d4759','right');
   if(padBlocked)text('This page is not allowed to read controllers here. Open the downloaded file in Chrome or Edge instead.',W/2,22,14,'#ff6b81','center','700');
 }
 function drawOverlay(title,lines){
@@ -929,7 +930,7 @@ function draw(){
   if(mode==='lobby'||!G){drawLobby();return}
   ctx.fillStyle='#0b0e14';ctx.fillRect(0,0,W,H);ctx.save();if(G.shake>0&&mode==='play')ctx.translate(rand(-1,1)*G.shake*7,rand(-1,1)*G.shake*7);drawRoom();ctx.restore();
   if(G.hurtFlash>0){const g=ctx.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.8);g.addColorStop(0,'rgba(255,0,30,0)');g.addColorStop(1,`rgba(255,0,30,${G.hurtFlash*.5})`);ctx.fillStyle=g;ctx.fillRect(0,96,W,H-96)}
-  drawHUD();
+  drawHUD();text('build '+(LS.version||'dev'),W-12,H-6,9,'#3d4759','right');
   if(G.map&&mode==='play')drawMap();
   if(mode==='pause')drawOverlay('PAUSED',[`Dungeon ${G.dungeon}  ·  ${G.room.name}`,'Options / Menu or ○ / B:  keep playing','L2 / LT:  save this run','△ / Y:  end run and pick heroes again']);
   if(mode==='over')drawOverlay('THE SPARK GOES OUT',[`You reached Dungeon ${G.dungeon} and scrapped ${G.kills} guardians in ${Math.floor(G.time/60)}m ${Math.floor(G.time%60)}s`,'△ / Y or Options / Menu:  try again',legacy()?`Legacy sparks: ${legacy()} free power-up${legacy()>1?'s':''} next run`:'Clear 2 dungeons in total to earn a Legacy spark']);

@@ -1,7 +1,7 @@
 {
- "v": "20261207-060536",
- "note": "Live updates are on",
- "game": "50abebbcfb",
+ "v": "20261207-060944",
+ "note": "Build tag in the corner",
+ "game": "4abf971059",
  "assets": {
   "sprites/adventurer.png": "58851683cd",
   "sprites/boss.png": "d516a54c03",
