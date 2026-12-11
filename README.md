@@ -44,8 +44,18 @@ Changes to `engine.js` or `index.html` still need a page reload.
 3. Commit and push. Players see it within about a minute.
 
 ## Controls (since Dec 10)
-Left stick moves, right stick aims, **R2 / RT attacks** (✕ / A also attacks; a menu toggle brings back right-stick firing).
-D-pad left/right switches between up to 3 equipped melee weapons, up/down between 3 ranged ones. Every weapon you find
-goes in your backpack (no limit); pick which are equipped in the pause menu. Tap △ / Y to take loot, hold it to throw the
-current weapon on the floor (anyone can pick it up, hazards burn it). Select opens the 3D map. Options opens the pause
-menu: Menu (Resume, Save, toggle, End run), Stats, Backpack, Loadout.
+Left stick moves, right stick aims. **L2 swings your melee weapon, R2 fires your ranged one** (✕ / A does both).
+Every button can be remapped per controller in Options → Menu (remembered next time).
+D-pad left/right switches between up to 3 equipped melee weapons, up/down between 3 ranged ones. Everything you find
+goes in the backpack. Tap △ / Y to take loot, hold it to throw your current weapon on the floor. Select opens the 3D map.
+Options opens the pause screen on **Equipment**: backpack on the left, loadout and workbench on the right
+(pick with ✕ / A, choose a slot, ✕ / A to place, ○ / B to cancel). Stats and Menu (Save, controls, End run) are one tab away.
+
+## Heroes and sprites
+Hero sheets can be 4 rows (down, left, right, up) or 8 rows (down, down-left, left, up-left, up, up-right, right,
+down-right); the game detects which from the image height. New hero art should be 8-direction (256x512).
+`tools/check_sheet.py` checks 1-, 4- and 8-row sheets.
+
+## Workbench parts
+Split Barrel, Rail Barrel, Ricochet Coil and Fire / Frost / Acid / Storm cores. Up to 3 are bolted on at once and they
+stack; they change every ranged attack you make. Cores drop from elemental Guardians, any part can be a room reward.

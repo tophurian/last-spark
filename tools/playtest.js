@@ -38,7 +38,7 @@ function serve() { return new Promise(res => { const s = http.createServer((q, r
           const lead = G.players.findIndex(q => !q.ghost);
           const pu = G.pickups.find(q => q.kind === 'pow' ? i === lead : q.owner === i);
           if (en && !p.ghost) {
-            const d = Math.hypot(en.x - p.x, en.y - p.y); tx = en.x; ty = en.y; atk = d < 130 || p.weapons.some(w => w.kind !== 'arc' && w.kind !== 'ring' && w.kind !== 'thrust' && d < 300); abil = d < 300 && Math.random() < .05;
+            const d = Math.hypot(en.x - p.x, en.y - p.y); tx = en.x; ty = en.y; atk = d < 130 || p.weapons.some(w => w.kind !== 'arc' && w.kind !== 'ring' && w.kind !== 'thrust' && d < 300); abil = d < 300 && Math.random() < .05 && p.role !== 'portal';
             if (d < 45) { tx = p.x; ty = p.y; }
             if (en.state === 'wind' && en.cur === 'pulse' && d < 160) { tx = p.x - (en.x - p.x); ty = p.y - (en.y - p.y); }
             if (en.blink && Math.hypot(en.blink.cx - p.x, en.blink.cy - p.y) < 150) { tx = p.x - (en.blink.cx - p.x) + 1; ty = p.y - (en.blink.cy - p.y); }
@@ -68,7 +68,7 @@ function serve() { return new Promise(res => { const s = http.createServer((q, r
           P[i].axes[0] = dx; P[i].axes[1] = dy;
           const doAtk = atk;
           if (i % 2 === 0) { const ea = en ? Math.atan2(en.y - p.y, en.x - p.x) : 0; P[i].axes[2] = atk ? Math.cos(ea) : 0; P[i].axes[3] = atk ? Math.sin(ea) : 0; atk = false; }
-          press(i, 7, doAtk && i % 2 === 0);
+          press(i, 7, doAtk && i % 2 === 0); press(i, 6, doAtk && i % 2 === 0);
           press(i, 0, atk); press(i, 1, jump && f % 3 === 0); press(i, 5, abil); press(i, 3, pk && f % 4 === 0);
         });
         t.step(1); f++;
@@ -94,6 +94,7 @@ function serve() { return new Promise(res => { const s = http.createServer((q, r
   }
   const fin = await page.evaluate(() => { const G = window.__t.G; return G && { d: G.dungeon, kills: G.kills, team: G.team.counts, weapons: G.players.map(p => p.weapons.map(w => w.name)), err: window.__err || null }; });
   console.log(JSON.stringify(fin));
+  console.log('where', await page.evaluate(() => { const G = window.__t.G; return JSON.stringify({ players: G.players.map(p => [p.role, p.x / 48 | 0, p.y / 48 | 0, p.gh, p.ghost]), pickups: G.pickups.map(k => [k.kind, k.owner, k.x / 48 | 0, k.y / 48 | 0, G.room.h[(k.y / 48 | 0) * 24 + (k.x / 48 | 0)], !!(G.room.rp && G.room.rp[(k.y / 48 | 0) * 24 + (k.x / 48 | 0)])]), cleared: G.room.cleared, portals: (G.portals||[]).map(q=>[q.c,q.r]) }); }));
   // pause + map + save checks
   await page.evaluate(() => { const P = window.__pads, t = window.__t; if (t.mode !== 'play') return; P[0].buttons[4].pressed = true; t.step(1); P[0].buttons[4].pressed = false; t.step(2); });
   await shot('map');
