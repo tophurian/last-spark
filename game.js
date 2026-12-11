@@ -118,9 +118,17 @@ function cornerTap(){
       if(ts.cal){setT('ctsign',m.z>0?1:-1);setT('cal',false)}
       else out=(m.z>0?1:-1)*(ts.ctsign||1)>0?'R':'L'}}
   return out}
+const isStandalone=()=>{try{return navigator.standalone===true||matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches}catch(e){return false}};
+const isFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement)||isStandalone();
+function goFull(){const el=document.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen;
+  if(rq){try{const r=rq.call(el,{navigationUI:'hide'});const lock=()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}};if(r&&r.then)r.then(lock).catch(()=>{LS.fsHelp=true});else lock()}catch(e){LS.fsHelp=true}}
+  else LS.fsHelp=true}
+const FSB={x:1138,y:136,r:22};
 function touchDev(){
   const k=devs.touch||(devs.touch={id:'touch',cur:BLANK,prev:BLANK,touch:true});k.prev=k.cur;
   const TS=LS.touches||{},C=LS.tclaim||(LS.tclaim={}),L=touchLayout(),cur=Object.assign({},BLANK);
+  if(LS.fsHelp){for(const id in TS){if(TS[id].end){LS.fsHelp=false;delete TS[id];delete C[id]}}k.cur=cur;return}
+  for(const id in TS){const t=TS[id];if(!C[id]&&!isFull()&&Math.hypot(t.x0-FSB.x,t.y0-FSB.y)<=FSB.r+14){C[id]={k:'fs'}}if(C[id]&&C[id].k==='fs'&&t.end){goFull();delete TS[id];delete C[id]}}
   for(const id in C)if(!TS[id])delete C[id];
   for(const id in TS){const t=TS[id];let c=C[id];
     if(!c){const bt=L.find(q=>Math.hypot(t.x0-q.x,t.y0-q.y)<=q.r+12),hs=LS.hits||[];let hh=null;
@@ -145,6 +153,9 @@ function drawTouch(){
     ctx.globalAlpha=on?.85:.5;ctx.fillStyle=on?'rgba(122,167,255,.35)':'rgba(20,26,36,.55)';ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,TAU);ctx.fill();
     ctx.strokeStyle=on?'#cfe0ff':'rgba(230,235,242,.55)';ctx.lineWidth=2;ctx.stroke();
     text(b.t,b.x,b.y+Math.min(6,b.r*.18),Math.max(11,Math.min(17,b.r*.42)),'#fff','center','800');ctx.globalAlpha=1}
+  if(!isFull()){const b=FSB,pulse=mode==='lobby'?.5+.3*Math.sin(performance.now()/300):.55;ctx.globalAlpha=pulse;ctx.fillStyle='rgba(20,26,36,.7)';ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,TAU);ctx.fill();ctx.strokeStyle='#ffd666';ctx.lineWidth=2;ctx.stroke();
+    ctx.lineWidth=2.5;const q=8,e=4;for(const [sx,sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){ctx.beginPath();ctx.moveTo(b.x+sx*q,b.y+sy*(q-e));ctx.lineTo(b.x+sx*q,b.y+sy*q);ctx.lineTo(b.x+sx*(q-e),b.y+sy*q);ctx.stroke()}
+    ctx.globalAlpha=1;if(mode==='lobby')text('full screen',b.x,b.y+38,12,'#ffd666','center','700')}
   let anyL=false,anyR=false;
   for(const id in C){const c=C[id];if(c.k!=='L'&&c.k!=='R')continue;if(c.k==='L')anyL=true;else anyR=true;
     ctx.globalAlpha=.45;ctx.strokeStyle='#e6ebf2';ctx.lineWidth=3;ctx.beginPath();ctx.arc(c.cx,c.cy,70,0,TAU);ctx.stroke();
@@ -1910,11 +1921,18 @@ function migrate(why){
 }
 function sim(dt){netDrain();if(NET.role==='guest'){netGuestFrame();netUI()}else{update(dt);netHostFrame()}}
 function paint(){const g=NET.role==='guest'&&NET.snap,km=meta,ks=saveData;if(g){meta=g.meta||meta;saveData=g.save||null}try{draw();if(LS.isTouch)drawTouch()}finally{meta=km;saveData=ks}}
-function tick(dt){pull();sim(dt);paint();push()}
+function drawFsHelp(){if(!LS.fsHelp)return;ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0);
+  ctx.fillStyle='rgba(6,8,12,.95)';ctx.fillRect(0,0,W,H);text('PLAY FULL SCREEN',W/2,170,44,'#fff','center','800');
+  const ios=/iPhone|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+  const lines=ios?['iPhone does not let websites go full screen, but you can install the game:','1.  Tap the Share button  (the square with an arrow, at the bottom or top of Safari)','2.  Choose  "Add to Home Screen"','3.  Open Last Spark from its new icon. It runs full screen with no browser bars.']
+    :['This browser would not switch to full screen.','Open the browser menu (⋮) and choose  "Add to Home screen"  or  "Install app",','then start Last Spark from its icon. It runs full screen with no browser bars.'];
+  lines.forEach((l,i)=>text(l,W/2,250+i*48,i===0?20:22,i===0?'#aeb8c8':'#e6ebf2','center',i===0?'600':'700'));
+  text('Tap anywhere to close',W/2,600,18,'#8f9bb0','center','600')}
+function tick(dt){pull();sim(dt);paint();if(LS.isTouch)drawFsHelp();push()}
 // Test and demo hooks (browser console or playtest scripts):
 //   __t.spawn({kind:'ram'})  __t.spawn({kind:'boss',pattern:'ring',seed:1})  __t.give(0,'whip','Frost',2)  __t.power('boots',1)
 window.__t={get G(){return G},get mode(){return mode},lobby,devs,
-  step(n,dt=1/60){pull();for(let i=0;i<n;i++)sim(dt);paint();push()},
+  step(n,dt=1/60){pull();for(let i=0;i<n;i++)sim(dt);paint();if(LS.isTouch)drawFsHelp();push()},
   spawn(spec,x,y){pull();if(!G)return null;const e=mkEnemy(Object.assign({seed:Math.random()*1e6|0},spec),x||17*T,y||6*T);G.enemies.push(e);G.room.cleared=false;push();return e.name},
   give(i,type,mod,tier){pull();const p=G&&G.players[i];if(!p||!WPN[type])return null;const w=makeWeapon(type,mod||null,tier|0);addWeapon(p,w);push();return w.name},
   power(key,tier){pull();if(!G||!POW[key])return null;applyPower(key,tier|0);push();return POW[key].n},

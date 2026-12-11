@@ -1,7 +1,7 @@
 {
- "v": "20261211-185802-e71f99",
- "note": "Online play",
- "game": "3f2ed26fe4",
+ "v": "20261211-191551-b59689",
+ "note": "Full-screen button on phones",
+ "game": "368187cf32",
  "assets": {
   "sprites/adventurer.png": "58851683cd",
   "sprites/armadillo.png": "6da85ce1c8",
