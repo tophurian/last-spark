@@ -29,10 +29,19 @@
   /* ---- sound and full screen (need a user gesture) ---- */
   LS.audioKick=function(){try{if(!LS.AC)LS.AC=new(window.AudioContext||window.webkitAudioContext)();if(LS.AC.state==='suspended')LS.AC.resume()}catch(e){}};
   LS.toggleFS=function(){try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}};
-  addEventListener('keydown',e=>{LS.keys[e.code]=true;LS.audioKick();if(e.code==='KeyF'&&!e.repeat)LS.toggleFS();if(/^(Arrow|Space|Enter)/.test(e.code))e.preventDefault()});
+  addEventListener('keydown',e=>{LS.keys[e.code]=true;LS.audioKick();if(e.code==='KeyF'&&!e.repeat&&LS.mode!=='play')LS.toggleFS();if(/^(Arrow|Space|Enter|Tab)/.test(e.code))e.preventDefault()});
   addEventListener('keyup',e=>{LS.keys[e.code]=false});
-  addEventListener('blur',()=>{for(const k in LS.keys)LS.keys[k]=false});
-  cv.addEventListener('click',()=>{LS.audioKick();if(!LS.isTouch)LS.toggleFS()});
+  addEventListener('blur',()=>{for(const k in LS.keys)LS.keys[k]=false;if(LS.mouse)LS.mouse.down={}});
+  cv.addEventListener('click',()=>{LS.audioKick()});
+
+  /* ---- mouse: position in game coordinates, buttons, clicks and wheel (game.js decides what they do) ---- */
+  LS.mouse={x:640,y:360,t:0,down:{},clicks:[],wheel:0};
+  const mpos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*1280,y:(e.clientY-r.top)/r.height*720}};
+  cv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const p=mpos(e);LS.mouse.x=p.x;LS.mouse.y=p.y;LS.mouse.t=performance.now()});
+  cv.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')return;const p=mpos(e),M=LS.mouse;M.x=p.x;M.y=p.y;M.t=performance.now();M.down[e.button]=true;if(e.button===0)M.clicks.push({x:p.x,y:p.y});LS.audioKick();try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+  addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')return;LS.mouse.down[e.button]=false});
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+  cv.addEventListener('wheel',e=>{e.preventDefault();LS.mouse.wheel+=Math.sign(e.deltaY)},{passive:false});
 
   /* ---- touch: every finger on the canvas, in game coordinates (1280 x 720) ---- */
   LS.touches={};LS.isTouch=false;LS.mq=[];LS.motionOn=false;

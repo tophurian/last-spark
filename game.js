@@ -95,7 +95,12 @@ function readDevs(){
   let mx=(keys.KeyD?1:0)-(keys.KeyA?1:0),my=(keys.KeyS?1:0)-(keys.KeyW?1:0);const ax=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),ay=(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0);
   const m=Math.hypot(mx,my);if(m>1){mx/=m;my/=m}
   netDevs();if(LS.isTouch)touchDev();
-  k.cur={mx,my,ax,ay,A:!!keys.KeyJ,B:!!(keys.KeyK||keys.Space),X:!!keys.KeyH,Y:!!keys.KeyU,LB:!!keys.KeyM,RB:!!keys.KeyL,LT:!!keys.KeyO,RT:!!keys.KeyI,SEL:!!keys.KeyM,START:!!keys.Enter,DU:!!keys.KeyR,DD:!!keys.KeyG,DL:!!keys.KeyQ,DR:!!keys.KeyE};
+  const Ms=LS.mouse,play=mode==='play'&&!!G,kp=play&&G.players.find(q=>q.dev===(NET.role==='guest'?NET.pre+'kb':'kb'));let aX=ax,aY=ay,wU=false,wD=false,wL=false,wR=false;
+  if(Ms){if(kp&&!ax&&!ay&&Ms.t){const dx=Ms.x-(OX+kp.x),dy=Ms.y-(OY+kp.y-entH(kp)*LIFT-14),m=Math.hypot(dx,dy);if(m>6){aX=dx/m;aY=dy/m}}
+    if(Ms.wheel){const up=Ms.wheel<0;Ms.wheel=0;if(play){if(kp&&kp.last==='r'){if(up)wU=true;else wD=true}else{if(up)wL=true;else wR=true}}else{if(up)wU=true;else wD=true}}}
+  const mL=!!(Ms&&play&&Ms.down[0]),mR=!!(Ms&&play&&Ms.down[2]);
+  k.cur={mx,my,ax:aX,ay:aY,A:!!keys.KeyJ,B:!!(keys.KeyK||keys.Space),X:!!keys.KeyH,Y:!!(keys.KeyU||keys.KeyF),LB:!!(keys.KeyM&&!play||keys.KeyZ),RB:!!(keys.KeyL||keys.ShiftLeft||keys.ShiftRight),LT:!!keys.KeyO||mR,RT:!!keys.KeyI||mL,SEL:!!(keys.KeyM||keys.Tab),START:!!(keys.Enter||keys.KeyP||keys.Escape),DU:!!keys.KeyR||wU,DD:!!keys.KeyG||wD,DL:!!keys.KeyQ||wL,DR:!!keys.KeyE||wR};
+  mouseClicks();
 }
 /* ---------------- touch controls (Dec 11) ---------------- */
 // Buttons per screen: x, y, radius in game coordinates; b is the controller button it presses.
@@ -122,7 +127,7 @@ const isStandalone=()=>{try{return navigator.standalone===true||matchMedia('(dis
 const isFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement)||isStandalone();
 function goFull(){const el=document.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen;
   if(rq){try{const r=rq.call(el,{navigationUI:'hide'});const lock=()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}};if(r&&r.then)r.then(lock).catch(()=>{LS.fsHelp=true});else lock()}catch(e){LS.fsHelp=true}}
-  else LS.fsHelp=true}
+  else if(LS.isTouch)LS.fsHelp=true}
 const FSB={x:1138,y:136,r:22};
 function touchDev(){
   const k=devs.touch||(devs.touch={id:'touch',cur:BLANK,prev:BLANK,touch:true});k.prev=k.cur;
@@ -163,6 +168,12 @@ function drawTouch(){
   if(mode==='play'){ctx.globalAlpha=.28;if(!anyL){ctx.strokeStyle='#e6ebf2';ctx.lineWidth=2;ctx.beginPath();ctx.arc(200,580,70,0,TAU);ctx.stroke();text('move',200,586,16,'#e6ebf2','center','700')}
     if(!anyR){ctx.strokeStyle='#e6ebf2';ctx.lineWidth=2;ctx.beginPath();ctx.arc(900,580,70,0,TAU);ctx.stroke();text('aim + '+(LS.tfk==='m'?'melee':'ranged'),900,586,16,'#e6ebf2','center','700')}ctx.globalAlpha=1}
 }
+// mouse clicks: in menus they press whatever is under the pointer (the same targets a finger can tap)
+function mouseClicks(){const Ms=LS.mouse;if(!Ms||!Ms.clicks.length)return;const cl=Ms.clicks.splice(0);if(mode==='play'&&G&&!G.map)return;
+  for(const c of cl){const hs=LS.hits||[];for(let i=hs.length-1;i>=0;i--){const h=hs[i];if(c.x>=h.x&&c.x<=h.x+h.w&&c.y>=h.y&&c.y<=h.y+h.h){
+    if(NET.role==='guest'&&!h.local)nsend(NET.hc,{t:'tap',x:c.x,y:c.y,dev:'kb'});else{try{h.f('kb')}catch(e){console.error(e)}}snd(560,.04,'triangle',.03);break}}}}
+const KBL={melee:'Right click',ranged:'Left click',ability:'Shift',jump:'Space',take:'F'};
+function btnName(p,act){return p&&/(^|_)kb$/.test(p.dev)&&mapOf(p)[act]===DEFMAP[act]?KBL[act]:BL[mapOf(p)[act]]}
 const pressed=(d,k)=>!!(d&&d.cur[k]&&!d.prev[k]);
 function anyPressed(k){for(const id in devs)if(pressed(devs[id],k))return devs[id];return null}
 
@@ -1324,7 +1335,7 @@ function drawPickupInfo(){
     ctx.font='600 14px system-ui';const wd=Math.max(260,ctx.measureText(desc).width+28),x=clamp(OX+k.x-wd/2,8,W-wd-8),y=OY+k.y-104;
     ctx.fillStyle='rgba(12,16,24,.94)';rr(x,y,wd,62,10);ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=2;ctx.stroke();
     text(title,x+14,y+22,16,col,'left','800');text(desc,x+14,y+41,14,'#d5dbe6');
-    const can=k.kind==='pow'||k.owner===near.i||k.owner<0;text(can?'tap '+BL[mapOf(near).take]+'  to take'+(k.kind==='pow'?' (one per room, shared by everyone)':''):'only P'+(k.owner+1)+' can take this',x+14,y+56,11,'#8f9bb0');
+    const can=k.kind==='pow'||k.owner===near.i||k.owner<0;text(can?'tap '+btnName(near,'take')+'  to take'+(k.kind==='pow'?' (one per room, shared by everyone)':''):'only P'+(k.owner+1)+' can take this',x+14,y+56,11,'#8f9bb0');
   }
 }
 function drawRoom(){
@@ -1407,8 +1418,8 @@ function drawRoom(){
   if(R.type==='entry'){
     const x=OX+RW/2;ctx.fillStyle='rgba(12,16,24,.82)';rr(x-330,OY+RH-170,660,150,12);ctx.fill();
     text('Only one Guardian was never corrupted. It is half-built, and it is on your side.',x,OY+RH-140,15,'#9fdcff','center','700');
-    text(LS.isTouch?'Left thumb: move   Right thumb: aim and attack   MELEE / RANGED pick what you attack with   JUMP (ledges also auto-climb)':'Left stick: move   Right stick: aim   L2: melee   R2: ranged   ○ / B: jump   R1 / RB: hero ability',x,OY+RH-110,15,'#e6ebf2','center');
-    text(LS.isTouch?'POWER: hero ability (or tap the phone\'s top-right corner)   ⇄: switch weapon   TAKE: hold to drop   II: equipment and settings':'D-pad: switch weapons   tap △ / Y: take loot, hold: drop   Select: 3D map   Options: equipment and controls',x,OY+RH-86,15,'#e6ebf2','center');
+    text(!LS.isTouch&&G.players.some(q=>q.dev==='kb')?'WASD: move   Mouse: aim   Left click: ranged   Right click: melee   Space: jump   Shift: hero ability':LS.isTouch?'Left thumb: move   Right thumb: aim and attack   MELEE / RANGED pick what you attack with   JUMP (ledges also auto-climb)':'Left stick: move   Right stick: aim   L2: melee   R2: ranged   ○ / B: jump   R1 / RB: hero ability',x,OY+RH-110,15,'#e6ebf2','center');
+    text(!LS.isTouch&&G.players.some(q=>q.dev==='kb')?'Mouse wheel: switch weapon   F: take loot (hold: drop)   Tab: 3D map   Enter or P: equipment and settings':LS.isTouch?'POWER: hero ability (or tap the phone\'s top-right corner)   ⇄: switch weapon   TAKE: hold to drop   II: equipment and settings':'D-pad: switch weapons   tap △ / Y: take loot, hold: drop   Select: 3D map   Options: equipment and controls',x,OY+RH-86,15,'#e6ebf2','center');
     text('Brighter floor is higher. Walk down any ledge, jump to climb one, or walk up a ramp (its arrows point uphill).',x,OY+RH-58,14,'#ffd666','center');
     text('When you are ready, everyone walk to the glowing door on the right.',x,OY+RH-36,14,'#aeb8c8','center');
   }
@@ -1474,7 +1485,7 @@ function drawLobby(){
       text(roleOf(sl.role).n,x+w/2,y+166,19,'#fff','center','800');text(roleOf(sl.role).kit,x+w/2,y+188,13,'#aeb8c8','center');
       if(sl.lock){ctx.fillStyle='#1d2a1f';rr(x+60,y+198,w-120,24,12);ctx.fill();text('READY',x+w/2,y+215,13,'#7dffb0','center','800')}
       else{const bob=Math.sin(t*6)*3;text('◀',x+24-bob,y+124,30,PCOL[i],'center','800');text('▶',x+w-24+bob,y+124,30,PCOL[i],'center','800');text(LS.isTouch?'tap ◀ ▶ to choose, middle to lock':'◀ ▶ choose    ✕ / A lock in',x+w/2,y+214,12,'#8f9bb0','center','700')}}
-    else{text(LS.isTouch?'tap here to join':'press ✕ / A to join',x+w/2,y+110,15,'#5d6a82','center','700');text(ROLEKEYS.length+' heroes to choose from',x+w/2,y+136,12,'#4d586b','center')}
+    else{text(LS.isTouch?'tap here to join':'press ✕ / A to join  (or click)',x+w/2,y+110,15,'#5d6a82','center','700');text(ROLEKEYS.length+' heroes to choose from',x+w/2,y+136,12,'#4d586b','center')}
   }
   const ready=lobby.slots.length>0;
   text(ready?'Press  OPTIONS / MENU  to start':'Each player: press ✕ / A to join, then pick a hero',W/2,466,24,ready&&Math.sin(t*5)>-.3?'#fff':'#8f9bb0','center','800');
@@ -1485,7 +1496,7 @@ function drawLobby(){
   text('CONTROLS',130,590,12,'#5d6a82','left','800');
   text('Left stick: move     Right stick: aim     L2: melee     R2: ranged     ○ / B: jump     R1 / RB: hero ability',130,614,15,'#d5dbe6');
   text('D-pad: switch weapons     tap △ / Y: take loot, hold: drop     Select: 3D map     Options: equipment, save, controls',130,638,15,'#d5dbe6');
-  text('Keyboard: WASD move, arrows aim, O melee, I ranged, J both, K jump, L ability, U take / hold to drop, Q E R G switch weapons, M map, Enter pause.  F or click: full screen',130,660,12,'#8f9bb0');
+  text('Keyboard + mouse: WASD move, mouse aims, left click ranged, right click melee, Space jump, Shift ability, F take (hold: drop), wheel switches weapon, Tab map, Enter pause. Click a slot or press J to join.',130,660,12,'#8f9bb0');
   const lg=legacy();text(`Deepest dungeon: ${meta.best||'-'}     Dungeons cleared ever: ${meta.cleared}     Legacy sparks: ${lg}/5`+(lg?` (start each run with ${lg} free power-up${lg>1?'s':''})`:' (clear 2 dungeons to earn one)'),W/2,700,13,'#ffd666','center','600');
   text('build '+(LS.version||'dev'),W-12,H-8,10,'#3d4759','right');
   if(padBlocked)text('This page is not allowed to read controllers here. Open the downloaded file in Chrome or Edge instead.',W/2,22,14,'#ff6b81','center','700');
@@ -1744,7 +1755,7 @@ function netHandle(c,m){
       for(const k in BLANK){const v=s[k];cur[k]=typeof BLANK[k]==='number'?clamp(+v||0,-1,1):!!v}
       o.last[id]=cur;const a=o.acc[id]||(o.acc[id]={});for(const k in cur)if(cur[k]===true)a[k]=true;
       o.info[id]={touch:!!(m.tc&&m.tc[id]),ps:!!(m.ps&&m.ps[id])}}}
-  else if(m.t==='tap'){const x=+m.x,y=+m.y,hs=LS.hits||[],dv=o.pre+'touch';if(!devs[dv])return;
+  else if(m.t==='tap'){const x=+m.x,y=+m.y,hs=LS.hits||[],dv=o.pre+(m.dev==='kb'?'kb':'touch');if(!devs[dv])return;
     for(let i=hs.length-1;i>=0;i--){const h=hs[i];if(!h.local&&x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h){try{h.f(dv)}catch(e){console.error(e)}snd(560,.04,'triangle',.03);break}}}
   else if(m.t==='set'){if(m.k==='ctsign'||m.k==='cal'){tset(o.pre+'touch')[m.k]=m.k==='cal'?!!m.v:(m.v<0?-1:1);storeJ('lastspark_meta',meta)}}
   else if(m.t==='pong'){o.ping=Math.max(0,Math.round(performance.now()-(+m.ts||0)))}
@@ -1920,7 +1931,13 @@ function migrate(why){
   push();
 }
 function sim(dt){netDrain();if(NET.role==='guest'){netGuestFrame();netUI()}else{update(dt);netHostFrame()}}
-function paint(){const g=NET.role==='guest'&&NET.snap,km=meta,ks=saveData;if(g){meta=g.meta||meta;saveData=g.save||null}try{draw();if(LS.isTouch)drawTouch()}finally{meta=km;saveData=ks}}
+function drawMouseExtras(){
+  const kbP=mode==='play'&&G&&G.players.some(q=>/(^|_)kb$/.test(q.dev));try{cv.style.cursor=kbP&&!G.map?'crosshair':'default'}catch(e){}
+  if(LS.isTouch||mode==='play'||NET.ui||LS.fsHelp||isFull())return;const b=FSB;
+  hit(b.x-b.r,b.y-b.r,b.r*2,b.r*2,()=>goFull(),true);ctx.globalAlpha=.7;ctx.fillStyle='rgba(20,26,36,.7)';ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,TAU);ctx.fill();ctx.strokeStyle='#ffd666';ctx.lineWidth=2;ctx.stroke();
+  ctx.lineWidth=2.5;const q=8,e=4;for(const [sx,sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){ctx.beginPath();ctx.moveTo(b.x+sx*q,b.y+sy*(q-e));ctx.lineTo(b.x+sx*q,b.y+sy*q);ctx.lineTo(b.x+sx*(q-e),b.y+sy*q);ctx.stroke()}
+  ctx.globalAlpha=1;if(mode==='lobby')text('full screen (F)',b.x,b.y+38,12,'#ffd666','center','700')}
+function paint(){const g=NET.role==='guest'&&NET.snap,km=meta,ks=saveData;if(g){meta=g.meta||meta;saveData=g.save||null}try{draw();if(LS.isTouch)drawTouch();else drawMouseExtras()}finally{meta=km;saveData=ks}}
 function drawFsHelp(){if(!LS.fsHelp)return;ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0);
   ctx.fillStyle='rgba(6,8,12,.95)';ctx.fillRect(0,0,W,H);text('PLAY FULL SCREEN',W/2,170,44,'#fff','center','800');
   const ios=/iPhone|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);

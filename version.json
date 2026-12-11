@@ -1,7 +1,7 @@
 {
- "v": "20261211-191551-b59689",
- "note": "Full-screen button on phones",
- "game": "368187cf32",
+ "v": "20261211-200646-9995c1",
+ "note": "Keyboard and mouse controls",
+ "game": "9920e90daf",
  "assets": {
   "sprites/adventurer.png": "58851683cd",
   "sprites/armadillo.png": "6da85ce1c8",
