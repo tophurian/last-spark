@@ -31,6 +31,22 @@ const dirRow=a=>{const cx=Math.cos(a),sy=Math.sin(a);return Math.abs(cx)>Math.ab
 const dir8=a=>((Math.round((a-Math.PI/2)/(Math.PI/4))%8)+8)%8;
 // Hero animations (the Universal LPC list, adapted): sheet_<hero>.png is the walk; the others are
 // sheet_<hero>_idle / _jump / _slash / _thrust / _shoot / _cast / _hurt / _defeat. Missing ones fall back.
+// Walk pacing: the animation advances by distance travelled, one 4-frame cycle per two steps.
+// Each sheet's step is measured from its side-view walk row (how far the feet spread apart).
+// WALK_FEEL 1 = feet never slide (very fast with only 4 frames); lower is calmer. Same for everyone,
+// so a short-legged character always cycles faster than a long-legged one at the same speed.
+const WALK_FEEL=.45;
+function stepPx(im){
+  if(!im)return 14;if(im.__step!=null)return im.__step;im.__step=14;
+  try{const c=im.width/4,row=im.height>=im.width*1.9?2:1,cv=document.createElement('canvas');cv.width=im.width;cv.height=c;
+    const g=cv.getContext('2d');g.drawImage(im,0,row*c,im.width,c,0,0,im.width,c);const d=g.getImageData(0,0,im.width,c).data,sp=[];
+    for(let f=0;f<4;f++){let bot=-1;for(let y=c-1;y>=0&&bot<0;y--)for(let x=0;x<c;x++)if(d[(y*im.width+f*c+x)*4+3]>128){bot=y;break}
+      if(bot<0)continue;let lo=1e9,hi=-1;for(let y=Math.max(0,bot-5);y<=bot;y++)for(let x=0;x<c;x++)if(d[(y*im.width+f*c+x)*4+3]>128){lo=Math.min(lo,x);hi=Math.max(hi,x)}
+      sp.push(hi-lo+1)}
+    if(sp.length>1)im.__step=Math.max(4,Math.max(...sp)-Math.min(...sp))*64/c}catch(e){}
+  return im.__step}
+const HERO_ART={adv:['adventurer',48],grd:['guardian',54],portal:['portal',48],cactus:['cactus',48],dillo:['armadillo',52]};
+function walkGain(im,drawSize,dist){return dist/(2*stepPx(im)*drawSize/64)*9.6*WALK_FEEL}
 const CASTW=new Set(['wand','prism','gust','ember','froststaff','storm','meteor','arc']);
 function animOf(w){if(!w)return'cast';if(w.kind==='thrust')return'thrust';if(w.kind==='arc'||w.kind==='ring')return'slash';return CASTW.has(w.type)||w.kind==='chain'?'cast':'shoot'}
 function heroAnim(p){
@@ -745,8 +761,8 @@ function updPlayer(p,dt){
   if(p.dash>0){p.dash-=dt;vx=Math.cos(p.dashA)*660;vy=Math.sin(p.dashA)*660;if(Math.random()<.6)G.fx.push({k:'p',x:p.x,y:p.y,vx:0,vy:0,t:.25,col:PCOL[p.i]})}
   vx+=p.kx;vy+=p.ky;const dec=Math.pow(.001,dt);p.kx*=dec;p.ky*=dec;
   if(p.air<=0){const hz=hzAt(p.x,p.y);if(hz&&hz.t==='stream'){vx+=hz.dx*115;vy+=hz.dy*115}}
-  moveEnt(p,vx*dt,vy*dt);
-  if(I.mx||I.my)p.walk+=dt*11;
+  const ox=p.x,oy=p.y;moveEnt(p,vx*dt,vy*dt);
+  {const ha=HERO_ART[p.role]||HERO_ART.adv,dd=Math.hypot(p.x-ox,p.y-oy);if(I.mx||I.my||p.ball>0)p.walk+=walkGain(S('sheet_'+ha[0]),ha[1],Math.max(dd,(I.mx||I.my)?sp*dt*.25:0))}
   if(p.air>0){p.air-=dt;if(p.air<=0){p.air=0;p.gh=hAt(p.x,p.y);fxBurst(p.x,p.y+8,'#9aa6ba',4,45)}}
   else if(P(M.jump)){p.air=JUMP;p.jumpBase=p.gh;snd(500,.08,'sine',.04,300)}
   if(p.ghost)return;
@@ -890,7 +906,7 @@ function updEnemy(e,dt){
   if(!tg&&e.state==='move'){/* everyone is a ghost */}
   if(e.state!=='act'&&(vx||vy)){
     if(e.air<=0&&!e.float){const hz=hzAt(e.x,e.y);if(hz&&hz.t==='stream'){vx+=hz.dx*115;vy+=hz.dy*115}}
-    const ledge=moveEnt(e,vx*dt,vy*dt);
+    const ex=e.x,ey=e.y,ledge=moveEnt(e,vx*dt,vy*dt);e.walk=(e.walk||0)+Math.hypot(e.x-ex,e.y-ey);
     if(ledge&&e.air<=0&&e.hop<=0&&e.state==='move'){e.air=JUMP;e.jumpBase=e.gh;e.hop=.9}
   }
   if(e.contact&&e.state!=='rest'&&e.state!=='hes')for(const p of G.players)if(!p.ghost&&Math.hypot(p.x-e.x,p.y-e.y)<e.r+p.r-2)hurtBy(e,p,dmg(e.contact),e.x,e.y);
@@ -1149,7 +1165,7 @@ function drawEnemy(e,x,y){
     ctx.save();ctx.globalAlpha*=e.alpha;
     if(e.state==='wind'){ctx.strokeStyle=lt;ctx.shadowColor=lt;ctx.shadowBlur=14;ctx.lineWidth=3;ctx.globalAlpha*=.5+.5*Math.sin(G.time*20);ctx.beginPath();ctx.ellipse(x,y-6+bob,sz*.52,sz*.5,0,0,TAU);ctx.stroke();ctx.shadowBlur=0;ctx.globalAlpha=e.alpha}
     const flt=e.flash>0?'brightness(3)':e.kind==='hybrid'?`hue-rotate(${L.hue}deg) saturate(1.4)`:null,sh=S('sheet_'+sn);
-    if(sh){ctx.translate(x,y-6+bob);if(e.state==='act')ctx.rotate(Math.sin(G.time*40)*.1);sprF(sh,(G.time*(e.state==='move'||e.state==='act'?7:2.5)+L.rot|0)%4,dirRow(f),0,0,sz,flt)}
+    if(sh){ctx.translate(x,y-6+bob);if(e.state==='act')ctx.rotate(Math.sin(G.time*40)*.1);sprF(sh,(e.float||!(e.state==='move'||e.state==='act')?(G.time*(e.float?7:2.5)+L.rot|0):((e.walk||0)/(2*stepPx(sh)*sz/64)*4*WALK_FEEL+L.rot|0))%4,dirRow(f),0,0,sz,flt)}
     else spr(sn,x,y-6+bob,sz,{flip:Math.cos(f)<-.2,rot:e.state==='act'?Math.sin(G.time*40)*.12:0,filter:flt});
     ctx.restore();
   }else{
@@ -1293,7 +1309,7 @@ function drawRoom(){
         ctx.restore();text((p.ghost?'ghost ':'')+'P'+(p.i+1),sx,gy-arc-(p.role==='grd'?24:36),11,PCOL[p.i],'center','800')}
     }
     if(r+1<ROWS&&row.length)for(let c=0;c<COLS;c++){const hh=R.h[idx(c,r+1)];if(!hh)continue;const lift=hh>=9?30:hh*LIFT,cx=c*T+T/2;
-      if(row.some(n=>!n.k&&Math.abs(n.x-cx)<T&&entH(n.p||n.e)<hh)){ctx.save();ctx.beginPath();ctx.rect(OX+c*T,OY+(r+1)*T-lift,T,lift);ctx.clip();drawTile(c,r+1);ctx.restore()}}
+      if(row.some(n=>{if(n.k)return false;const o=n.p||n.e;if(o.float||rampAt(o.x,o.y)||Math.abs(n.x-cx)>=T)return false;return entH(o)+entArc(o)/LIFT<hh-.05})){ctx.save();ctx.beginPath();ctx.rect(OX+c*T,OY+(r+1)*T-lift,T,lift);ctx.clip();drawTile(c,r+1);ctx.restore()}}
   }
   for(const s of G.swings)drawWeaponShape(s);
   for(const s of G.shots){if(s.draw){s.draw(s);continue}ctx.fillStyle=s.col;ctx.shadowColor=s.col;ctx.shadowBlur=10;
@@ -1585,7 +1601,7 @@ function fill(o,d){for(const k in d)if(o[k]===undefined)o[k]=d[k]&&typeof d[k]==
 // Every field a running game might be missing after an update gets a default here.
 const RUN_DEFAULTS={portals:[],fx:[],beams:[],pickups:[],shots:[],swings:[],kills:0,bonus:0,shake:0,freeze:0,hurtFlash:0,gather:0,map:false,toast:null,banner:null};
 const PLAYER_DEFAULTS={hurtT:0,deadT:0,atkAnim:'slash',ball:0,parts:[],peq:[],st:{dealt:0,taken:0,kills:0},killedBy:null,am:0,ar:0,yHold:0,yDone:false,last:'m',portalLock:null,burn:0,burnT:1,atkT:0,moving:false,abil:0,abilMax:1,inv:0,kx:0,ky:0,dash:0,dashA:0,walk:0,air:0,jumpBase:0,gh:0};
-const ENEMY_DEFAULTS={corrode:0,lastBy:-1,element:null,poison:0,poisonT:0,burn:0,burnT:0,slow:0,hes:2,trailT:0,hzcd:0,alpha:1,kx:0,ky:0,flash:0,hop:0,cds:{},cdm:1,dmgB:0,air:0,jumpBase:0,gh:0,state:'rest',t:.5};
+const ENEMY_DEFAULTS={walk:0,corrode:0,lastBy:-1,element:null,poison:0,poisonT:0,burn:0,burnT:0,slow:0,hes:2,trailT:0,hzcd:0,alpha:1,kx:0,ky:0,flash:0,hop:0,cds:{},cdm:1,dmgB:0,air:0,jumpBase:0,gh:0,state:'rest',t:.5};
 const LOOK_DEFAULTS={hue:0,sides:6,legs:4,panels:[0,2,4],bolts:4,rot:0,eye:1,ant:false};
 const ROOM_DEFAULTS={temps:[],enc:[],cleared:false,wdrop:false};
 function migrate(why){

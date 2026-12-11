@@ -1,7 +1,7 @@
 {
- "v": "20261211-061956-d42680",
- "note": "New 8-direction hero animations (idle, walk, jump, slash, thrust, shoot, cast, hurt, defeat), held weapons, updated text",
- "game": "0228a15528",
+ "v": "20261211-071741-5e086b",
+ "note": "Walk cycles paced by step length; floor no longer covers jumping, ramp-walking or floating characters",
+ "game": "fcc728da40",
  "assets": {
   "sprites/adventurer.png": "58851683cd",
   "sprites/armadillo.png": "6da85ce1c8",
