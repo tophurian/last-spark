@@ -42,3 +42,10 @@ Changes to `engine.js` or `index.html` still need a page reload.
 1. Edit `game.js` and/or add sprites.
 2. Run `python tools/deploy.py "what changed"`.
 3. Commit and push. Players see it within about a minute.
+
+## Controls (since Dec 10)
+Left stick moves, right stick aims, **R2 / RT attacks** (✕ / A also attacks; a menu toggle brings back right-stick firing).
+D-pad left/right switches between up to 3 equipped melee weapons, up/down between 3 ranged ones. Every weapon you find
+goes in your backpack (no limit); pick which are equipped in the pause menu. Tap △ / Y to take loot, hold it to throw the
+current weapon on the floor (anyone can pick it up, hazards burn it). Select opens the 3D map. Options opens the pause
+menu: Menu (Resume, Save, toggle, End run), Stats, Backpack, Loadout.

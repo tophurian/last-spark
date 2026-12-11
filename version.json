@@ -1,7 +1,7 @@
 {
- "v": "20261209-045436-6dcd57",
- "note": "New heroes: Rift Walker (portals) and Cactus (spine burst)",
- "game": "beb8a929b1",
+ "v": "20261211-051057-c8e3c6",
+ "note": "Controls overhaul: R2 attack, D-pad weapon slots, hold Y to drop, pause menu tabs, % power-ups",
+ "game": "1a96d84f81",
  "assets": {
   "sprites/adventurer.png": "58851683cd",
   "sprites/boss.png": "d516a54c03",

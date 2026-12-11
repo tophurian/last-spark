@@ -66,7 +66,9 @@ function serve() { return new Promise(res => { const s = http.createServer((q, r
             else if (!flee && found < 0) { tx = p.x; ty = p.y; } }
           let dx = tx - p.x, dy = ty - p.y; const m = Math.hypot(dx, dy); if (m > 6) { dx /= m; dy /= m; } else dx = dy = 0;
           P[i].axes[0] = dx; P[i].axes[1] = dy;
+          const doAtk = atk;
           if (i % 2 === 0) { const ea = en ? Math.atan2(en.y - p.y, en.x - p.x) : 0; P[i].axes[2] = atk ? Math.cos(ea) : 0; P[i].axes[3] = atk ? Math.sin(ea) : 0; atk = false; }
+          press(i, 7, doAtk && i % 2 === 0);
           press(i, 0, atk); press(i, 1, jump && f % 3 === 0); press(i, 5, abil); press(i, 3, pk && f % 4 === 0);
         });
         t.step(1); f++;
