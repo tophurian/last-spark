@@ -59,3 +59,15 @@ down-right); the game detects which from the image height. New hero art should b
 ## Workbench parts
 Split Barrel, Rail Barrel, Ricochet Coil and Fire / Frost / Acid / Storm cores. Up to 3 are bolted on at once and they
 stack; they change every ranged attack you make. Cores drop from elemental Guardians, any part can be a room reward.
+
+## Phones and tablets
+Touch controls appear on the first touch: thumb sticks, on-screen buttons, tappable menus, auto-jump at ledges, and
+tapping the phone's top corners for R1 / L1 (motion sensor; settings are in Options -> Menu).
+
+## Online play
+In hero select press Select (M on a keyboard, or tap PLAY ONLINE). One player hosts and gets a 5-digit code and a link
+(`?join=12345`); the others join with it. The host's device runs the whole game. Guests only send their buttons, and the
+host sends the game state back about 20 times a second (compressed), which each guest draws and smooths. Each screen shows
+"Your connection" in ms (the time a tiny request to the game's web host takes): the lowest should host.
+Devices find each other through the free public PeerJS service (`peerjs.min.js`, MIT licence), then talk directly.
+`?peer=host:port` points the game at your own PeerServer instead. The code for all of this is `tools/patches/net_online.js`.
