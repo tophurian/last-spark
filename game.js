@@ -29,8 +29,26 @@ function sprF(im,col,row,x,y,size,filter){const c=im.width/4;ctx.save();if(filte
 const dirRow=a=>{const cx=Math.cos(a),sy=Math.sin(a);return Math.abs(cx)>Math.abs(sy)?(cx<0?1:2):(sy>0?0:3)};
 // 8-direction sheets are 4 wide x 8 tall: down, down-left, left, up-left, up, up-right, right, down-right
 const dir8=a=>((Math.round((a-Math.PI/2)/(Math.PI/4))%8)+8)%8;
-function heroSheet(name,p,x,y,size){const at=p.atkT>0&&S('sheet_'+name+'_attack'),sh=at||S('sheet_'+name);if(!sh)return false;const k=roleRank(p);
-  sprF(sh,at?Math.min(3,(1-p.atkT/.28)*4|0):p.moving?(p.walk/2.4|0)%4:0,sh.height>=sh.width*1.9?dir8(p.face):dirRow(p.face),x,y,size,k?`hue-rotate(${HUES[k]}deg)`:null);return true}
+// Hero animations (the Universal LPC list, adapted): sheet_<hero>.png is the walk; the others are
+// sheet_<hero>_idle / _jump / _slash / _thrust / _shoot / _cast / _hurt / _defeat. Missing ones fall back.
+const CASTW=new Set(['wand','prism','gust','ember','froststaff','storm','meteor','arc']);
+function animOf(w){if(!w)return'cast';if(w.kind==='thrust')return'thrust';if(w.kind==='arc'||w.kind==='ring')return'slash';return CASTW.has(w.type)||w.kind==='chain'?'cast':'shoot'}
+function heroAnim(p){
+  const now=G?G.time:performance.now()/1000;
+  if(p.deadT>0)return['defeat',Math.min(3,(1-p.deadT/.8)*4|0)];
+  if(p.hurtT>0&&!p.ghost)return['hurt',Math.min(3,(1-p.hurtT/.3)*4|0)];
+  if(p.atkT>0)return[p.atkAnim||'slash',Math.min(3,(1-p.atkT/.28)*4|0)];
+  if(p.air>0)return['jump',Math.min(3,(1-p.air/JUMP)*4|0)];
+  if(p.moving)return['walk',(p.walk/2.4|0)%4];
+  return['idle',(now*4+p.i)%4|0];
+}
+function heroSheet(name,p,x,y,size){
+  const [a,f]=heroAnim(p),walk=S('sheet_'+name);
+  let sh=a==='walk'?walk:S('sheet_'+name+'_'+a),fr=f;
+  if(!sh&&(a==='slash'||a==='thrust'||a==='shoot'||a==='cast'))sh=S('sheet_'+name+'_attack');
+  if(!sh){sh=walk;fr=a==='walk'?f:0}
+  if(!sh)return false;const k=roleRank(p);
+  sprF(sh,fr,sh.height>=sh.width*1.9?dir8(p.face):dirRow(p.face),x,y,size,k?`hue-rotate(${HUES[k]}deg)`:null);return true}
 function roleRank(p){if(p.rank!=null)return p.rank;return G?G.players.filter(q=>q.role===p.role&&q.i<p.i).length:0}
 const ROM=['I','II','III'],PCOL=['#4fd1ff','#ffb14f','#9be564','#ff7ad1'],TUNIC=['#1fa89a','#3f9d4f','#7d63c9','#c8546a'];
 
@@ -75,7 +93,7 @@ const POW={
   rune:{n:'Long Reach Rune',c:'#7dffb0',v:[.10,.16,.22],d:v=>`Melee weapons reach ${pct(v)} farther`},
   might:{n:'Might Sigil',c:'#ff9a4d',v:[.20,.30,.40],d:v=>`All weapons hit ${pct(v)} harder`},
   aegis:{n:'Aegis Loop',c:'#9fd0ff',v:[.3,.5,.7],d:v=>`+${v}s of safety after taking a hit`},
-  focus:{n:'Focus Lens',c:'#ff8be0',v:[.12,.2,.28],d:v=>`Dash and Laser recharge ${pct(v)} faster`}
+  focus:{n:'Focus Lens',c:'#ff8be0',v:[.12,.2,.28],d:v=>`Hero abilities recharge ${pct(v)} faster`}
 };
 const POWKEYS=Object.keys(POW);
 const KMODS={arc:['Quick','Sweeping','Long','Heavy'],thrust:['Quick','Long','Heavy'],ring:['Quick','Long','Heavy'],shot:['Quick','Heavy','Piercing','Twin','Triple'],boom:['Quick','Heavy','Twin','Triple'],bomb:['Quick','Heavy','Wide'],chain:['Quick','Heavy','Forked']};
@@ -460,7 +478,7 @@ function enterRoom(i,cleared,pend,wp){
 }
 function addPlayer(dev,role){
   const p=mkPlayer(dev,role,G.players.length),a=G.players[0];p.x=a.x+20;p.y=a.y+20;p.gh=hAt(p.x,p.y);p.inv=2;
-  p.maxHp=a.maxHp;p.hp=p.maxHp;G.players.push(p);toast(`Player ${p.i+1} joined as the ${roleOf(role).n}`);
+  p.maxHp=a.maxHp;p.hp=p.maxHp;G.players.push(p);toast(`Player ${p.i+1} joined as the ${roleOf(role).n}. Press Options to see their equipment.`);
 }
 function saveRun(manual){
   const data={seed:G.seed,dungeon:G.dungeon,roomIdx:G.roomIdx,bonus:G.bonus,team:G.team,kills:G.kills,time:G.time,cleared:G.room.cleared,
@@ -487,7 +505,7 @@ function clearRoom(){
     for(const p of G.players){p.hp=p.maxHp;if(p.ghost){p.ghost=false;fxText(p.x,p.y-30,'AWAKE!','#ff9db0')}}
     meta.cleared++;meta.best=Math.max(meta.best,G.dungeon);storeJ('lastspark_meta',meta);
     toast(`Dungeon ${G.dungeon} cleared! Everyone healed. Walk through the door together.`);snd(523,.5,'triangle',.07,520);
-  }else{toast('Room clear! Step on a reward to read it.');snd(440,.25,'triangle',.06,220)}
+  }else{toast('Room clear! Step on a reward to read it. Options opens your equipment.');snd(440,.25,'triangle',.06,220)}
   spawnRewards();
 }
 function nextRoom(){
@@ -504,10 +522,10 @@ function takePickup(p,k){
 /* ---------------- players ---------------- */
 function hurt(p,d,sx,sy){
   if(p.ghost||p.inv>0||p.dash>0||p.ball>0)return false;
-  d=Math.max(1,Math.round(d-Math.floor(G.team.ward+1e-6)));p.hp-=d;p.st.taken+=d;p.inv=.9+G.team.aegis;
+  d=Math.max(1,Math.round(d-Math.floor(G.team.ward+1e-6)));p.hp-=d;p.st.taken+=d;p.hurtT=.3;p.inv=.9+G.team.aegis;
   G.shake=Math.max(G.shake,.6);G.freeze=.06;G.hurtFlash=.5;G.fx.push({k:'t',num:1,x:p.x,y:p.y-30,txt:'-'+d,col:'#ff4d5e',sz:24,t:1});fxBurst(p.x,p.y,'#ff5a5a',8);snd(160,.15,'sawtooth',.07,-60);
   if(sx!=null){const a=Math.atan2(p.y-sy,p.x-sx);p.kx=Math.cos(a)*300;p.ky=Math.sin(a)*300}
-  if(p.hp<=0){p.hp=0;p.ghost=true;p.killedBy=HSRC||'something unseen';fxText(p.x,p.y-44,'GHOST','#bcd');toast(`P${p.i+1} (${roleOf(p.role).n}) was defeated by ${p.killedBy}`);if(G.players.every(q=>q.ghost))gameOver()}
+  if(p.hp<=0){p.hp=0;p.ghost=true;p.deadT=.8;p.killedBy=HSRC||'something unseen';fxText(p.x,p.y-44,'GHOST','#bcd');toast(`P${p.i+1} (${roleOf(p.role).n}) was defeated by ${p.killedBy}. A Vital Core or clearing the dungeon brings them back.`);if(G.players.every(q=>q.ghost))gameOver()}
   return true;
 }
 function castChain(p,w){
@@ -522,7 +540,7 @@ function castChain(p,w){
   return n>0;
 }
 function fireWeapon(p,w){
-  w.t=w.cd/(1+G.team.coil);p.atkT=.28;const mg=1+G.team.might,col=PCOL[p.i];
+  w.t=w.cd/(1+G.team.coil);p.atkT=.28;p.atkAnim=animOf(w);const mg=1+G.team.might,col=PCOL[p.i];
   if(w.fire){w.fire(p,w);return}
   if(w.kind==='shot'||w.kind==='boom'){
     const n=w.count,sp=w.spread||.16,bm=w.kind==='boom',spd=bm?540:(w.speed||640);
@@ -707,9 +725,9 @@ function steer(e,tg){
 /* ---------------- the Armadillo: roll into an armored ball ---------------- */
 function endRoll(p){if(!(p.ball>0))return;p.ball=0;p.abil=3*(1/(1+G.team.focus));p.abilMax=p.abil;snd(260,.12,'triangle',.05,120);fxBurst(p.x,p.y+6,'#c9a77a',8,90)}
 function drawArmadillo(x,y,p,s=1){
-  if(p.ball>0){const im=S('sheet_armadillo_ball');if(im){const k=roleRank(p);sprF(im,(p.walk/1.6|0)%4,0,x,y-10*s,54*s,k?`hue-rotate(${HUES[k]}deg)`:null);return}
+  if(p.ball>0){const im=S('sheet_armadillo_ball');if(im){const k=roleRank(p);sprF(im,(p.walk/1.6|0)%4,0,x,y-9*s,50*s,k?`hue-rotate(${HUES[k]}deg)`:null);return}
     ctx.save();ctx.translate(x,y-8*s);ctx.rotate(p.walk*.6);ctx.fillStyle='#8a7a68';ctx.beginPath();ctx.arc(0,0,13*s,0,TAU);ctx.fill();ctx.strokeStyle='#5b5046';ctx.lineWidth=2*s;for(let k=-1;k<=1;k++){ctx.beginPath();ctx.arc(0,0,13*s,-1.2+k*.9,-.6+k*.9);ctx.lineTo(0,0);ctx.stroke()}ctx.restore();return}
-  if(heroSheet('armadillo',p,x,y-12*s,62*s))return;
+  if(heroSheet('armadillo',p,x,y-10*s,52*s))return;
   if(S('armadillo')){spr('armadillo',x,y-9*s,48*s,{flip:Math.cos(p.face)<-.2});return}
   const wk=Math.sin(p.walk||0)*2;ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle='#6b5a49';ctx.fillRect(-7,4,4,5+wk*.3);ctx.fillRect(3,4,4,5-wk*.3);
   ctx.fillStyle='#a8957d';ctx.beginPath();ctx.ellipse(0,-8,13,12,0,0,TAU);ctx.fill();ctx.strokeStyle='#6d6153';ctx.lineWidth=2;for(let k=-1;k<=1;k++){ctx.beginPath();ctx.moveTo(k*6,-19);ctx.lineTo(k*6,3);ctx.stroke()}
@@ -719,7 +737,7 @@ function updPlayer(p,dt){
   const d=devs[p.dev],I=d?d.cur:BLANK,P=k=>pressed(d,k);
   if(P('START')){mode='pause';LS.pz={tab:0,cur:0,pi:p.i,conf:false,foc:'bag',bi:0,si:0,pick:null};snd(400,.06);return}
   if(P('SEL'))G.map=!G.map;
-  p.inv-=dt;p.abil-=dt;p.atkT=(p.atkT||0)-dt;p.moving=!!(I.mx||I.my);
+  p.inv-=dt;p.abil-=dt;p.atkT=(p.atkT||0)-dt;if(p.hurtT>0)p.hurtT-=dt;if(p.deadT>0)p.deadT-=dt;p.moving=!!(I.mx||I.my);
   if(I.ax||I.ay)p.face=Math.atan2(I.ay,I.ax);else if(I.mx||I.my)p.face=Math.atan2(I.my,I.mx);
   if(p.burn>0){p.burn-=dt;p.burnT-=dt;if(p.burnT<=0){p.burnT=1;if(p.hp>1&&!p.ghost&&!(p.ball>0)){p.hp--;p.st.taken++;fxText(p.x,p.y-26,'-1','#ff9a2e',20)}}}
   const M=mapOf(p);if(p.ball>0){p.ball-=dt;if(p.ball<=0){p.ball=.001;endRoll(p)}}
@@ -738,7 +756,7 @@ function updPlayer(p,dt){
    if(!(p.ball>0)){if((I[M.melee]||both)&&wm&&wm.t<=0){p.last='m';fireWeapon(p,wm)}if((I[M.ranged]||both)&&wr&&wr.t<=0){p.last='r';fireRanged(p,wr)}}}
   if(p.role==='dillo'&&P(M.ability)&&p.ball>0)endRoll(p);
   else if(P(M.ability)&&p.abil<=0){
-    const cdm=1/(1+G.team.focus);
+    const cdm=1/(1+G.team.focus);if(p.role!=='adv'&&p.role!=='dillo'){p.atkT=.28;p.atkAnim='cast'}
     if(p.role==='dillo'){p.ball=2.5;p.abil=0;p.abilMax=2.5;p.atkT=0;snd(180,.15,'triangle',.06,-60);fxBurst(p.x,p.y,'#c9a77a',10,110)}
     else if(p.role==='adv'){p.dash=.17;p.dashA=(I.mx||I.my)?Math.atan2(I.my,I.mx):p.face;p.abil=2.2*cdm;p.abilMax=p.abil;snd(600,.12,'sine',.05,500)}
     else if(p.role==='portal'){placePortal(p);p.abil=.7*cdm;p.abilMax=p.abil}
@@ -1096,6 +1114,12 @@ function drawCactus(x,y,p,s=1){
   ctx.fillStyle='#1c2330';ctx.fillRect(-4,-17,2,3);ctx.fillRect(2,-17,2,3);ctx.fillRect(-2,-12,4,1);
   ctx.restore();
 }
+function heldWeapon(p){if(!p.eq||p.ghost||p.ball>0||(p.deadT>0))return null;if(G&&G.swings.some(q=>q.p===p))return null;
+  const m=p.eq.m[p.am],r=p.eq.r[p.ar];return p.last==='r'?(r||m):(m||r)}
+function drawHeld(x,y,p,s){const w=heldWeapon(p);if(!w)return;const a=p.face,left=Math.cos(a)<0,kick=p.atkT>0&&p.atkAnim!=='slash'&&p.atkAnim!=='thrust'?Math.sin((p.atkT/.28)*Math.PI)*3:0;
+  const hx=x+Math.cos(a)*(13-kick)*s,hy=y-15*s+Math.sin(a)*7*s;
+  if(!spr('wpn_'+w.type,hx,hy,30*s,{rot:a,sy:left?-1:1})){ctx.save();ctx.translate(hx,hy);ctx.rotate(a);ctx.fillStyle='#c8cfdb';ctx.fillRect(-4*s,-2*s,20*s,4*s);ctx.restore()}}
+function drawHeroHeld(x,y,p,s=1){const behind=Math.sin(p.face)<-.35;if(behind)drawHeld(x,y,p,s);drawHero(x,y,p,s);if(!behind)drawHeld(x,y,p,s)}
 function drawHero(x,y,p,s=1){
   if(p.role==='adv')drawAdventurer(x,y+2*s,p,s);else if(p.role==='portal')drawRiftWalker(x,y+2*s,p,s);
   else if(p.role==='cactus')drawCactus(x,y+2*s,p,s);else if(p.role==='dillo')drawArmadillo(x,y+2*s,p,s);else drawSpider(x,y+4*s,p,s);
@@ -1217,7 +1241,7 @@ function drawPickupInfo(){
     ctx.font='600 14px system-ui';const wd=Math.max(260,ctx.measureText(desc).width+28),x=clamp(OX+k.x-wd/2,8,W-wd-8),y=OY+k.y-104;
     ctx.fillStyle='rgba(12,16,24,.94)';rr(x,y,wd,62,10);ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=2;ctx.stroke();
     text(title,x+14,y+22,16,col,'left','800');text(desc,x+14,y+41,14,'#d5dbe6');
-    const can=k.kind==='pow'||k.owner===near.i||k.owner<0;text(can?'tap △ / Y  to take'+(k.kind==='pow'?' (one per room, shared by everyone)':''):'only P'+(k.owner+1)+' can take this',x+14,y+56,11,'#8f9bb0');
+    const can=k.kind==='pow'||k.owner===near.i||k.owner<0;text(can?'tap '+BL[mapOf(near).take]+'  to take'+(k.kind==='pow'?' (one per room, shared by everyone)':''):'only P'+(k.owner+1)+' can take this',x+14,y+56,11,'#8f9bb0');
   }
 }
 function drawRoom(){
@@ -1264,7 +1288,7 @@ function drawRoom(){
       if(n.e)drawEnemy(o,sx,gy-arc);
       else{const p=o;ctx.save();if(p.ghost)ctx.globalAlpha=.38;else if(p.inv>0&&Math.sin(G.time*40)>0)ctx.globalAlpha=.55;
         ctx.strokeStyle=PCOL[p.i];ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(sx,gy+9,p.r+4,6,0,0,TAU);ctx.stroke();
-        drawHero(sx,gy-arc,p);if(p.ball>0){ctx.strokeStyle='rgba(255,179,92,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,gy-arc-6,20,-Math.PI/2,-Math.PI/2+TAU*clamp(p.ball/2.5,0,1));ctx.stroke()}
+        drawHeroHeld(sx,gy-arc,p);if(p.ball>0){ctx.strokeStyle='rgba(255,179,92,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,gy-arc-6,20,-Math.PI/2,-Math.PI/2+TAU*clamp(p.ball/2.5,0,1));ctx.stroke()}
         if(p.burn>0){ctx.fillStyle='#ff9a2e';for(let k=0;k<3;k++){const fh=5+4*Math.sin(G.time*16+k*2);ctx.beginPath();ctx.moveTo(sx-9+k*7,gy-arc-30);ctx.lineTo(sx-6+k*7,gy-arc-36-fh);ctx.lineTo(sx-3+k*7,gy-arc-30);ctx.fill()}}
         ctx.restore();text((p.ghost?'ghost ':'')+'P'+(p.i+1),sx,gy-arc-(p.role==='grd'?24:36),11,PCOL[p.i],'center','800')}
     }
@@ -1302,7 +1326,7 @@ function drawRoom(){
     text('Only one Guardian was never corrupted. It is half-built, and it is on your side.',x,OY+RH-140,15,'#9fdcff','center','700');
     text('Left stick: move   Right stick: aim   L2: melee   R2: ranged   ○ / B: jump   R1 / RB: hero ability',x,OY+RH-110,15,'#e6ebf2','center');
     text('D-pad: switch weapons   tap △ / Y: take loot, hold: drop   Select: 3D map   Options: equipment and controls',x,OY+RH-86,15,'#e6ebf2','center');
-    text('Brighter floor is higher. Walk down any ledge, but jump to climb up. Try it here.',x,OY+RH-58,14,'#ffd666','center');
+    text('Brighter floor is higher. Walk down any ledge, jump to climb one, or walk up a ramp (its arrows point uphill).',x,OY+RH-58,14,'#ffd666','center');
     text('When you are ready, everyone walk to the glowing door on the right.',x,OY+RH-36,14,'#aeb8c8','center');
   }
   const boss=G.enemies.find(e=>e.boss);
@@ -1335,7 +1359,7 @@ function drawHUD(){
 }
 function drawMap(){
   ctx.fillStyle='rgba(6,8,12,.88)';ctx.fillRect(0,96,W,H-96);
-  text(`DUNGEON ${G.dungeon}  ·  3D MAP`,W/2,170,26,'#fff','center','800');text('Brighter is higher. Gold is the route. L1 / LB closes the map.',W/2,196,14,'#aeb8c8','center');
+  text(`DUNGEON ${G.dungeon}  ·  3D MAP`,W/2,170,26,'#fff','center','800');text('Brighter is higher. Gold is the route. Select closes the map.',W/2,196,14,'#aeb8c8','center');
   const n=G.rooms.length,s=Math.min(7,(W-80-(n+1)*28)/n/(COLS+ROWS)),rw=(COLS+ROWS)*s,gap=(W-80-n*rw)/(n+1),cy=330;
   ctx.strokeStyle='#ffd666';ctx.lineWidth=3;ctx.setLineDash([8,6]);ctx.beginPath();ctx.moveTo(40+gap+rw/2,cy+70);ctx.lineTo(40+gap+(n-1)*(rw+gap)+rw/2,cy+70);ctx.stroke();ctx.setLineDash([]);
   G.rooms.forEach((R,k)=>{
@@ -1560,7 +1584,7 @@ function push(){LS.G=G;LS.mode=mode;LS.meta=meta;LS.saveData=saveData}
 function fill(o,d){for(const k in d)if(o[k]===undefined)o[k]=d[k]&&typeof d[k]==='object'?JSON.parse(JSON.stringify(d[k])):d[k]}
 // Every field a running game might be missing after an update gets a default here.
 const RUN_DEFAULTS={portals:[],fx:[],beams:[],pickups:[],shots:[],swings:[],kills:0,bonus:0,shake:0,freeze:0,hurtFlash:0,gather:0,map:false,toast:null,banner:null};
-const PLAYER_DEFAULTS={ball:0,parts:[],peq:[],st:{dealt:0,taken:0,kills:0},killedBy:null,am:0,ar:0,yHold:0,yDone:false,last:'m',portalLock:null,burn:0,burnT:1,atkT:0,moving:false,abil:0,abilMax:1,inv:0,kx:0,ky:0,dash:0,dashA:0,walk:0,air:0,jumpBase:0,gh:0};
+const PLAYER_DEFAULTS={hurtT:0,deadT:0,atkAnim:'slash',ball:0,parts:[],peq:[],st:{dealt:0,taken:0,kills:0},killedBy:null,am:0,ar:0,yHold:0,yDone:false,last:'m',portalLock:null,burn:0,burnT:1,atkT:0,moving:false,abil:0,abilMax:1,inv:0,kx:0,ky:0,dash:0,dashA:0,walk:0,air:0,jumpBase:0,gh:0};
 const ENEMY_DEFAULTS={corrode:0,lastBy:-1,element:null,poison:0,poisonT:0,burn:0,burnT:0,slow:0,hes:2,trailT:0,hzcd:0,alpha:1,kx:0,ky:0,flash:0,hop:0,cds:{},cdm:1,dmgB:0,air:0,jumpBase:0,gh:0,state:'rest',t:.5};
 const LOOK_DEFAULTS={hue:0,sides:6,legs:4,panels:[0,2,4],bolts:4,rot:0,eye:1,ant:false};
 const ROOM_DEFAULTS={temps:[],enc:[],cleared:false,wdrop:false};

@@ -42,10 +42,10 @@ def check(path):
             boxes.append(bb)
         if len(boxes) > 1:
             bottoms = [b[3] for b in boxes]
-            if max(bottoms) - min(bottoms) > max(3, c // 20):
+            if '_jump' not in path and '_defeat' not in path and max(bottoms) - min(bottoms) > max(3, c // 20):
                 problems.append(f'{names[r]} row baseline drifts by {max(bottoms) - min(bottoms)}px')
             hs = [b[3] - b[1] for b in boxes]
-            if '_attack' not in path and nr > 1 and max(hs) > min(hs) * 1.25:
+            if all(k not in path for k in ('_attack', '_defeat', '_jump')) and nr > 1 and max(hs) > min(hs) * 1.25:
                 problems.append(f'{names[r]} row character height varies {min(hs)}-{max(hs)}px')
     return problems
 

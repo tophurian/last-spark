@@ -135,9 +135,9 @@ function steer(e,tg){
 /* ---------------- the Armadillo: roll into an armored ball ---------------- */
 function endRoll(p){if(!(p.ball>0))return;p.ball=0;p.abil=3*(1/(1+G.team.focus));p.abilMax=p.abil;snd(260,.12,'triangle',.05,120);fxBurst(p.x,p.y+6,'#c9a77a',8,90)}
 function drawArmadillo(x,y,p,s=1){
-  if(p.ball>0){const im=S('sheet_armadillo_ball');if(im){const k=roleRank(p);sprF(im,(p.walk/1.6|0)%4,0,x,y-10*s,54*s,k?`hue-rotate(${HUES[k]}deg)`:null);return}
+  if(p.ball>0){const im=S('sheet_armadillo_ball');if(im){const k=roleRank(p);sprF(im,(p.walk/1.6|0)%4,0,x,y-9*s,50*s,k?`hue-rotate(${HUES[k]}deg)`:null);return}
     ctx.save();ctx.translate(x,y-8*s);ctx.rotate(p.walk*.6);ctx.fillStyle='#8a7a68';ctx.beginPath();ctx.arc(0,0,13*s,0,TAU);ctx.fill();ctx.strokeStyle='#5b5046';ctx.lineWidth=2*s;for(let k=-1;k<=1;k++){ctx.beginPath();ctx.arc(0,0,13*s,-1.2+k*.9,-.6+k*.9);ctx.lineTo(0,0);ctx.stroke()}ctx.restore();return}
-  if(heroSheet('armadillo',p,x,y-12*s,62*s))return;
+  if(heroSheet('armadillo',p,x,y-10*s,52*s))return;
   if(S('armadillo')){spr('armadillo',x,y-9*s,48*s,{flip:Math.cos(p.face)<-.2});return}
   const wk=Math.sin(p.walk||0)*2;ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle='#6b5a49';ctx.fillRect(-7,4,4,5+wk*.3);ctx.fillRect(3,4,4,5-wk*.3);
   ctx.fillStyle='#a8957d';ctx.beginPath();ctx.ellipse(0,-8,13,12,0,0,TAU);ctx.fill();ctx.strokeStyle='#6d6153';ctx.lineWidth=2;for(let k=-1;k<=1;k++){ctx.beginPath();ctx.moveTo(k*6,-19);ctx.lineTo(k*6,3);ctx.stroke()}
