@@ -1,7 +1,7 @@
 {
- "v": "20261211-071741-5e086b",
- "note": "Walk cycles paced by step length; floor no longer covers jumping, ramp-walking or floating characters",
- "game": "fcc728da40",
+ "v": "20261211-183231-015dbc",
+ "note": "Phone and tablet controls",
+ "game": "95eb4a41c6",
  "assets": {
   "sprites/adventurer.png": "58851683cd",
   "sprites/armadillo.png": "6da85ce1c8",

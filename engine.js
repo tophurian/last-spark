@@ -32,7 +32,28 @@
   addEventListener('keydown',e=>{LS.keys[e.code]=true;LS.audioKick();if(e.code==='KeyF'&&!e.repeat)LS.toggleFS();if(/^(Arrow|Space|Enter)/.test(e.code))e.preventDefault()});
   addEventListener('keyup',e=>{LS.keys[e.code]=false});
   addEventListener('blur',()=>{for(const k in LS.keys)LS.keys[k]=false});
-  cv.addEventListener('click',()=>{LS.audioKick();LS.toggleFS()});
+  cv.addEventListener('click',()=>{LS.audioKick();if(!LS.isTouch)LS.toggleFS()});
+
+  /* ---- touch: every finger on the canvas, in game coordinates (1280 x 720) ---- */
+  LS.touches={};LS.isTouch=false;LS.mq=[];LS.motionOn=false;
+  const tpos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*1280,y:(e.clientY-r.top)/r.height*720}};
+  function tdown(e){if(e.pointerType==='mouse')return;e.preventDefault();
+    if(!LS.isTouch){LS.isTouch=true;try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(_){}}).catch(()=>{})}catch(_){}}
+    LS.audioKick();if(!LS.motionOn)LS.enableMotion();
+    const p=tpos(e);LS.touches[e.pointerId]={x:p.x,y:p.y,x0:p.x,y0:p.y,t0:performance.now(),end:false};try{cv.setPointerCapture(e.pointerId)}catch(_){}}
+  function tmove(e){const t=LS.touches[e.pointerId];if(!t)return;e.preventDefault();const p=tpos(e);t.x=p.x;t.y=p.y}
+  function tup(e){const t=LS.touches[e.pointerId];if(!t)return;e.preventDefault();const p=tpos(e);t.x=p.x;t.y=p.y;t.end=true}
+  cv.addEventListener('pointerdown',tdown,{passive:false});cv.addEventListener('pointermove',tmove,{passive:false});
+  cv.addEventListener('pointerup',tup,{passive:false});cv.addEventListener('pointercancel',tup,{passive:false});
+  document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+  document.addEventListener('contextmenu',e=>{if(LS.isTouch)e.preventDefault()});
+
+  /* ---- motion sensor, for tapping the phone's corners (iPhone asks once) ---- */
+  LS.enableMotion=function(){
+    if(LS.motionOn)return;const on=()=>{if(LS.motionOn)return;LS.motionOn=true;
+      addEventListener('devicemotion',e=>{const r=e.rotationRate||{},a=e.acceleration||{};LS.mq.push({t:performance.now(),z:r.alpha||0,acc:Math.hypot(a.x||0,a.y||0,a.z||0)});if(LS.mq.length>90)LS.mq.splice(0,LS.mq.length-90)})};
+    try{const D=window.DeviceMotionEvent;if(D&&typeof D.requestPermission==='function')D.requestPermission().then(s=>{if(s==='granted')on();else LS.motionDenied=true}).catch(()=>{LS.motionDenied=true});else if(D)on()}catch(_){}
+  };
 
   /* ---- sprites: sprites/<name>.png, reloaded when its hash in version.json changes ---- */
   LS.sprite=function(name){

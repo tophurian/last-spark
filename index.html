@@ -2,12 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Last Spark: A Guardian Dungeon</title>
 <style>
-html,body{margin:0;height:100%;background:#07090d;color:#aeb8c8;font:14px system-ui,sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;background:#07090d;color:#aeb8c8;font:14px system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
-canvas{width:min(100vw,177.78vh);height:min(56.25vw,100vh);display:block;cursor:pointer;image-rendering:auto}
+canvas{width:min(100vw,177.78vh);height:min(56.25vw,100vh);display:block;cursor:pointer;image-rendering:auto;touch-action:none}
 </style>
 </head>
 <body>
